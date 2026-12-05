@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   FileText,
   FileSpreadsheet,
@@ -86,9 +87,9 @@ export function InstitutionReportsModal({
         <span>Generar Reporte</span>
       </button>
 
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="glass-card rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-slate-700 bg-slate-900 shadow-2xl relative space-y-6">
+      {isOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+          <div className="glass-card rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 border border-slate-700 bg-slate-900 shadow-2xl relative space-y-6 my-auto">
             {/* Header del Modal */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-3">
@@ -236,7 +237,7 @@ export function InstitutionReportsModal({
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
     </>
   );
 }
