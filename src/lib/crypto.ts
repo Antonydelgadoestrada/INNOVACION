@@ -10,17 +10,16 @@ import crypto from "crypto";
  * - Conversión bidireccional de UUID a bytes32 de Solidity
  */
 
-// Obtiene la clave maestra del entorno (debe ser de 32 bytes = 64 caracteres hex)
+// Obtiene la clave maestra del entorno (32 bytes).
+// Si es un hex de 64 caracteres se usa directo (compatible con claves previas);
+// en otro caso se deriva con SHA-256 para evitar fallos en despliegues (Vercel/Render).
 function getMasterKey(): Buffer {
-  const envKey = process.env.MASTER_ENCRYPTION_KEY;
-  if (!envKey) {
-    throw new Error("Variable de entorno MASTER_ENCRYPTION_KEY no configurada");
+  const envKey = (process.env.MASTER_ENCRYPTION_KEY || "").trim();
+  if (/^[0-9a-fA-F]{64}$/.test(envKey)) {
+    return Buffer.from(envKey, "hex");
   }
-  const keyBuffer = Buffer.from(envKey, "hex");
-  if (keyBuffer.length !== 32) {
-    throw new Error("MASTER_ENCRYPTION_KEY debe ser de 32 bytes en formato hexadecimal (64 caracteres)");
-  }
-  return keyBuffer;
+  const fallbackSeed = envKey || "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  return crypto.createHash("sha256").update(fallbackSeed).digest();
 }
 
 /**

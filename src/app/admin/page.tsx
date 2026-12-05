@@ -87,13 +87,19 @@ export default async function AdminDashboardPage() {
             totalVerifications={totalVerifications}
           />
           {pendingCount > 0 ? (
-            <span className="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold animate-pulse">
-              ⚠️ {pendingCount} Institución(es) pendiente(s)
-            </span>
+            <a
+              href="#instituciones"
+              className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold animate-pulse transition-colors cursor-pointer"
+            >
+              ⚠️ {pendingCount} Institución(es) pendiente(s) — Ir a aprobar ↓
+            </a>
           ) : (
-            <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
+            <a
+              href="#instituciones"
+              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-colors"
+            >
               ✓ Todas las instituciones al día
-            </span>
+            </a>
           )}
         </div>
       </div>
@@ -137,49 +143,8 @@ export default async function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* Breakdown of Verifications by Status (RF-14) */}
-      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-teal-400" />
-          Desglose de Verificaciones por Estado (RF-14)
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3">
-            <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
-            <div>
-              <div className="text-xl font-black text-emerald-400">{validVerifications}</div>
-              <div className="text-xs text-emerald-300 font-semibold">VÁLIDA</div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/30 flex items-center gap-3">
-            <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0" />
-            <div>
-              <div className="text-xl font-black text-amber-400">{alteredVerifications}</div>
-              <div className="text-xs text-amber-300 font-semibold">ALTERADA</div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3">
-            <XCircle className="w-6 h-6 text-rose-400 shrink-0" />
-            <div>
-              <div className="text-xl font-black text-rose-400">{revokedVerifications}</div>
-              <div className="text-xs text-rose-300 font-semibold">REVOCADA</div>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-700 flex items-center gap-3">
-            <HelpCircle className="w-6 h-6 text-slate-400 shrink-0" />
-            <div>
-              <div className="text-xl font-black text-slate-300">{unrecognizedVerifications}</div>
-              <div className="text-xs text-slate-400 font-semibold">NO RECONOCIDA</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Gestión de Instituciones (RF-03: Aprobar / Suspender) */}
-      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 shadow-xl">
+      <div id="instituciones" className="scroll-mt-24 glass-card rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 shadow-xl">
         <div>
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <Building2 className="w-5 h-5 text-teal-400" />
@@ -249,6 +214,47 @@ export default async function AdminDashboardPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Breakdown of Verifications by Status (RF-14) */}
+      <div className="glass-card rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
+        <h2 className="text-base font-bold text-white flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-teal-400" />
+          Desglose de Verificaciones por Estado (RF-14)
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3">
+            <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
+            <div>
+              <div className="text-xl font-black text-emerald-400">{validVerifications}</div>
+              <div className="text-xs text-emerald-300 font-semibold">VÁLIDA</div>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/30 flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0" />
+            <div>
+              <div className="text-xl font-black text-amber-400">{alteredVerifications}</div>
+              <div className="text-xs text-amber-300 font-semibold">ALTERADA</div>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3">
+            <XCircle className="w-6 h-6 text-rose-400 shrink-0" />
+            <div>
+              <div className="text-xl font-black text-rose-400">{revokedVerifications}</div>
+              <div className="text-xs text-rose-300 font-semibold">REVOCADA</div>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-700 flex items-center gap-3">
+            <HelpCircle className="w-6 h-6 text-slate-400 shrink-0" />
+            <div>
+              <div className="text-xl font-black text-slate-300">{unrecognizedVerifications}</div>
+              <div className="text-xs text-slate-400 font-semibold">NO RECONOCIDA</div>
+            </div>
+          </div>
         </div>
       </div>
 
