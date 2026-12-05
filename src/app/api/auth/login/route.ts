@@ -88,6 +88,27 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Bloquear acceso si la institución aún no ha sido aprobada o está suspendida (RF-01 / RF-03)
+    if (institution.status === "PENDING") {
+      return NextResponse.json(
+        {
+          error:
+            "Tu institución aún está PENDIENTE de aprobación por el administrador de VeriChain. No puedes ingresar hasta que tu cuenta sea aprobada.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (institution.status === "SUSPENDED") {
+      return NextResponse.json(
+        {
+          error:
+            "El acceso de tu institución se encuentra SUSPENDIDO por el administrador. Contacta a soporte para reactivar la cuenta.",
+        },
+        { status: 403 }
+      );
+    }
+
     // Verificar si se requiere MFA (Paso 2)
     if (!mfaCode) {
       return NextResponse.json(

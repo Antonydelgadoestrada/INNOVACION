@@ -79,6 +79,63 @@ export default async function InstitutionDashboardPage({
     );
   }
 
+  // Bloquear panel operativo si la institución está PENDIENTE o SUSPENDIDA (RF-01 / RF-03)
+  if (institution.status !== "APPROVED") {
+    const isPending = institution.status === "PENDING";
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 w-full">
+        <div className="glass-card rounded-3xl p-8 border border-slate-800 text-center space-y-5 shadow-2xl">
+          <div
+            className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center border ${
+              isPending
+                ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                : "bg-rose-500/10 border-rose-500/30 text-rose-400"
+            }`}
+          >
+            {isPending ? <Clock className="w-8 h-8" /> : <Ban className="w-8 h-8" />}
+          </div>
+
+          <div className="space-y-2">
+            <span
+              className={`inline-block px-3 py-1 rounded-full text-xs font-bold border ${
+                isPending
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                  : "bg-rose-500/20 text-rose-300 border-rose-500/40"
+              }`}
+            >
+              {isPending ? "PENDIENTE DE APROBACIÓN" : "INSTITUCIÓN SUSPENDIDA"}
+            </span>
+            <h1 className="text-2xl font-extrabold text-white">{institution.name}</h1>
+            <p className="text-xs text-slate-400">
+              RUC: {institution.ruc} • Correo: {institution.email}
+            </p>
+          </div>
+
+          <p className="text-sm text-slate-300 leading-relaxed max-w-lg mx-auto">
+            {isPending
+              ? "Tu solicitud de registro fue recibida, pero aún no ha sido aprobada por el administrador de VeriChain. Una vez aprobada, se generarán tus claves criptográficas Ed25519 y podrás emitir credenciales digitales."
+              : "El acceso de esta institución fue suspendido temporalmente por el administrador de la plataforma. La emisión y revocación de credenciales están deshabilitadas."}
+          </p>
+
+          <div className="pt-2 flex items-center justify-center gap-3">
+            <Link
+              href="/"
+              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition-colors"
+            >
+              Volver al Inicio
+            </Link>
+            <Link
+              href="/auth/login?role=institucion"
+              className="px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs uppercase transition-colors"
+            >
+              Cambiar de Cuenta
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const query = searchParams?.q?.toLowerCase() || "";
   const filterStatus = searchParams?.status || "ALL";
 
