@@ -115,14 +115,15 @@ export async function GET(req: NextRequest) {
       })),
     };
 
-    if (format === "csv") {
-      const csvContent = generateInstitutionCsvReport(reportData);
-      const filename = `credenciales-${institution.ruc}-${todayStr}.csv`;
+    if (format === "xlsx" || format === "csv") {
+      const xlsxBuffer = await generateInstitutionXlsxReport(reportData);
+      const filename = `credenciales-${institution.ruc}-${todayStr}.xlsx`;
 
-      return new NextResponse(csvContent, {
+      return new NextResponse(new Uint8Array(xlsxBuffer), {
         status: 200,
         headers: {
-          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition": `attachment; filename="${filename}"`,
         },
       });

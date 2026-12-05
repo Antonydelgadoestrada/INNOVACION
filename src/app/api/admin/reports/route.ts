@@ -93,14 +93,15 @@ export async function GET(req: NextRequest) {
       })),
     };
 
-    if (format === "csv") {
-      const csvContent = generateAdminCsvReport(reportData, scope);
-      const filename = `verichain-admin-${scope}-${todayStr}.csv`;
+    if (format === "xlsx" || format === "csv") {
+      const xlsxBuffer = await generateAdminXlsxReport(reportData, scope);
+      const filename = `verichain-admin-${scope}-${todayStr}.xlsx`;
 
-      return new NextResponse(csvContent, {
+      return new NextResponse(new Uint8Array(xlsxBuffer), {
         status: 200,
         headers: {
-          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           "Content-Disposition": `attachment; filename="${filename}"`,
         },
       });
