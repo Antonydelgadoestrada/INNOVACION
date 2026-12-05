@@ -37,9 +37,9 @@ export function AdminReportsModal({
       if (reportType === "executive_pdf") {
         url += "?format=pdf";
       } else if (reportType === "institutions_csv") {
-        url += "?format=csv&scope=institutions";
+        url += "?format=xlsx&scope=institutions";
       } else if (reportType === "audits_csv") {
-        url += "?format=csv&scope=audits";
+        url += "?format=xlsx&scope=audits";
       }
 
       const res = await fetch(url);
@@ -152,9 +152,9 @@ export function AdminReportsModal({
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div className="flex-1">
-                  <span className="text-sm font-bold text-white">Listado de Instituciones (CSV / Excel)</span>
+                  <span className="text-sm font-bold text-white">Listado de Instituciones (Excel .xlsx)</span>
                   <p className="text-xs text-slate-400 mt-1">
-                    Tabla de instituciones con RUC, correos, estado de validación y credenciales emitidas.
+                    Libro Excel con formato profesional, filtros, columnas ordenadas y colores por estado.
                   </p>
                 </div>
               </div>
@@ -172,9 +172,9 @@ export function AdminReportsModal({
                   <History className="w-5 h-5" />
                 </div>
                 <div className="flex-1">
-                  <span className="text-sm font-bold text-white">Trazabilidad de Auditoría (CSV)</span>
+                  <span className="text-sm font-bold text-white">Trazabilidad de Auditoría (Excel .xlsx)</span>
                   <p className="text-xs text-slate-400 mt-1">
-                    Historial cronológico de inicios de sesión, emisiones, revocaciones y accesos al sistema.
+                    Historial cronológico ordenado en Excel con inicios de sesión, emisiones y revocaciones.
                   </p>
                 </div>
               </div>
@@ -222,7 +222,7 @@ export function AdminReportsModal({
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    <span>Descargar {reportType === "executive_pdf" ? "PDF Oficial" : "CSV"}</span>
+                    <span>Descargar {reportType === "executive_pdf" ? "PDF Oficial" : "Excel (.xlsx)"}</span>
                   </>
                 )}
               </button>

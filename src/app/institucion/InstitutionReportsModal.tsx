@@ -29,7 +29,7 @@ export function InstitutionReportsModal({
   revokedCount,
 }: InstitutionReportsModalProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [format, setFormat] = useState<"pdf" | "csv">("pdf");
+  const [format, setFormat] = useState<"pdf" | "xlsx">("pdf");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "REVOKED">("ALL");
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -131,19 +131,19 @@ export function InstitutionReportsModal({
                 </div>
 
                 <div
-                  onClick={() => setFormat("csv")}
+                  onClick={() => setFormat("xlsx")}
                   className={`p-3.5 rounded-2xl border cursor-pointer transition-all flex items-center gap-3 ${
-                    format === "csv"
+                    format === "xlsx"
                       ? "border-teal-500 bg-teal-500/10 ring-1 ring-teal-500/40"
                       : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
                   }`}
                 >
-                  <div className={`p-2 rounded-xl ${format === "csv" ? "bg-teal-500 text-slate-950" : "bg-slate-800 text-emerald-400"}`}>
+                  <div className={`p-2 rounded-xl ${format === "xlsx" ? "bg-teal-500 text-slate-950" : "bg-slate-800 text-emerald-400"}`}>
                     <FileSpreadsheet className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-white block">Archivo CSV</span>
-                    <span className="text-[10px] text-slate-400">Compatible con Excel / ERP</span>
+                    <span className="text-xs font-bold text-white block">Libro Excel (.xlsx)</span>
+                    <span className="text-[10px] text-slate-400">Tabla ordenada con diseño</span>
                   </div>
                 </div>
               </div>
@@ -230,7 +230,7 @@ export function InstitutionReportsModal({
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    <span>Descargar {format.toUpperCase()}</span>
+                    <span>Descargar {format === "pdf" ? "PDF" : "Excel (.xlsx)"}</span>
                   </>
                 )}
               </button>

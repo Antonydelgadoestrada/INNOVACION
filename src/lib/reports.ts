@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import Papa from "papaparse";
+import ExcelJS from "exceljs";
 
 export interface AdminReportData {
   generatedAt: string;
@@ -557,36 +558,453 @@ export async function generateInstitutionPdfReport(data: InstitutionReportData):
 }
 
 /**
- * Genera el CSV para el Administrador
+ * Formatea una fecha ISO a formato legible en Perú (DD/MM/YYYY HH:mm)
+ */
+function formatExcelDate(isoOrDate: string, includeTime = true): string {
+  if (!isoOrDate) return "-";
+  const d = new Date(isoOrDate);
+  if (isNaN(d.getTime())) return isoOrDate;
+  return d.toLocaleString("es-PE", {
+    timeZone: "America/Lima",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    ...(includeTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}),
+  });
+}
+
+function translateStatus(status: string): string {
+  switch (status) {
+    case "APPROVED":
+      return "APROBADA";
+    case "PENDING":
+      return "PENDIENTE";
+    case "SUSPENDED":
+      return "SUSPENDIDA";
+    case "ACTIVE":
+      return "ACTIVA";
+    case "REVOKED":
+      return "REVOCADA";
+    default:
+      return status;
+  }
+}
+
+function applyStatusStyle(cell: ExcelJS.Cell, status: string) {
+  const upper = status.toUpperCase();
+  cell.alignment = { horizontal: "center", vertical: "middle" };
+  if (upper === "APPROVED" || upper === "APROBADA" || upper === "ACTIVE" || upper === "ACTIVA") {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCFCE7" } };
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF166534" } };
+  } else if (upper === "PENDING" || upper === "PENDIENTE") {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF92400E" } };
+  } else if (upper === "SUSPENDED" || upper === "SUSPENDIDA" || upper === "REVOKED" || upper === "REVOCADA") {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFE4E6" } };
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF9F1239" } };
+  }
+}
+
+const THIN_BORDER: Partial<ExcelJS.Borders> = {
+  top: { style: "thin", color: { argb: "FFE2E8F0" } },
+  left: { style: "thin", color: { argb: "FFE2E8F0" } },
+  bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+  right: { style: "thin", color: { argb: "FFE2E8F0" } },
+};
+
+function styleSheetBanner(
+  sheet: ExcelJS.Worksheet,
+  colCount: number,
+  title: string,
+  subtitle: string
+) {
+  sheet.mergeCells(1, 1, 1, colCount);
+  const titleCell = sheet.getCell(1, 1);
+  titleCell.value = title;
+  titleCell.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
+  titleCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F172A" } };
+  titleCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  sheet.getRow(1).height = 30;
+
+  sheet.mergeCells(2, 1, 2, colCount);
+  const subCell = sheet.getCell(2, 1);
+  subCell.value = subtitle;
+  subCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FFFFFFFF" } };
+  subCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0D9488" } };
+  subCell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  sheet.getRow(2).height = 20;
+
+  sheet.getRow(3).height = 10;
+}
+
+function styleTableHeader(row: ExcelJS.Row) {
+  row.height = 26;
+  row.eachCell((cell) => {
+    cell.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = {
+      top: { style: "thin", color: { argb: "FF1E293B" } },
+      left: { style: "thin", color: { argb: "FF334155" } },
+      right: { style: "thin", color: { argb: "FF334155" } },
+      bottom: { style: "medium", color: { argb: "FF0D9488" } },
+    };
+  });
+}
+
+function styleDataRow(row: ExcelJS.Row, index: number) {
+  row.height = 22;
+  const isAlt = index % 2 === 1;
+  row.eachCell((cell) => {
+    cell.font = { name: "Calibri", size: 10, color: { argb: "FF0F172A" } };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: isAlt ? "FFF8FAFC" : "FFFFFFFF" },
+    };
+    cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    cell.border = THIN_BORDER;
+  });
+}
+
+/**
+ * Genera el archivo Excel (.xlsx) profesional para el Administrador
+ */
+export async function generateAdminXlsxReport(
+  data: AdminReportData,
+  scope: "institutions" | "audits" | "general"
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "VeriChain Platform";
+  workbook.created = new Date();
+
+  const addInstitutionsSheet = () => {
+    const sheet = workbook.addWorksheet("Instituciones", {
+      views: [{ state: "frozen", ySplit: 4 }],
+    });
+
+    sheet.columns = [
+      { key: "idx", width: 6 },
+      { key: "ruc", width: 16 },
+      { key: "name", width: 40 },
+      { key: "email", width: 32 },
+      { key: "status", width: 16 },
+      { key: "credentialsCount", width: 22 },
+      { key: "createdAt", width: 20 },
+    ];
+
+    styleSheetBanner(
+      sheet,
+      7,
+      "VERICHAIN — LISTADO OFICIAL DE INSTITUCIONES EDUCATIVAS",
+      `Generado el ${data.generatedAt}  |  Total: ${data.totalInstitutions} instituciones (${data.approvedInstitutions} aprobadas, ${data.pendingInstitutions} pendientes, ${data.suspendedInstitutions} suspendidas)`
+    );
+
+    const headerRow = sheet.getRow(4);
+    headerRow.values = [
+      "N°",
+      "RUC",
+      "Institución Educativa",
+      "Correo Institucional",
+      "Estado",
+      "Credenciales Emitidas",
+      "Fecha de Registro",
+    ];
+    styleTableHeader(headerRow);
+
+    data.institutions.forEach((inst, i) => {
+      const row = sheet.addRow([
+        i + 1,
+        inst.ruc,
+        inst.name,
+        inst.email,
+        translateStatus(inst.status),
+        inst.credentialsCount,
+        formatExcelDate(inst.createdAt),
+      ]);
+      styleDataRow(row, i);
+      row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(2).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(6).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(6).font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0D9488" } };
+      row.getCell(7).alignment = { horizontal: "center", vertical: "middle" };
+      applyStatusStyle(row.getCell(5), inst.status);
+    });
+
+    // Fila de totales
+    const totalRow = sheet.addRow([
+      "",
+      "",
+      "TOTAL GENERAL",
+      `${data.institutions.length} instituciones registradas`,
+      "",
+      data.institutions.reduce((sum, x) => sum + x.credentialsCount, 0),
+      "",
+    ]);
+    totalRow.height = 24;
+    totalRow.eachCell((cell) => {
+      cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+      cell.border = THIN_BORDER;
+      cell.alignment = { vertical: "middle", horizontal: "left" };
+    });
+    totalRow.getCell(6).alignment = { horizontal: "center", vertical: "middle" };
+
+    sheet.autoFilter = {
+      from: { row: 4, column: 1 },
+      to: { row: 4 + data.institutions.length, column: 7 },
+    };
+  };
+
+  const addAuditsSheet = () => {
+    const sheet = workbook.addWorksheet("Auditoría", {
+      views: [{ state: "frozen", ySplit: 4 }],
+    });
+
+    sheet.columns = [
+      { key: "idx", width: 6 },
+      { key: "timestamp", width: 20 },
+      { key: "user", width: 30 },
+      { key: "role", width: 16 },
+      { key: "action", width: 22 },
+      { key: "detail", width: 55 },
+    ];
+
+    styleSheetBanner(
+      sheet,
+      6,
+      "VERICHAIN — TRAZABILIDAD Y REGISTRO DE AUDITORÍA (RF-15)",
+      `Generado el ${data.generatedAt}  |  Últimos ${data.auditLogs.length} eventos registrados en el sistema`
+    );
+
+    const headerRow = sheet.getRow(4);
+    headerRow.values = [
+      "N°",
+      "Fecha y Hora",
+      "Usuario",
+      "Rol",
+      "Acción",
+      "Detalle de la Operación",
+    ];
+    styleTableHeader(headerRow);
+
+    data.auditLogs.forEach((log, i) => {
+      const row = sheet.addRow([
+        i + 1,
+        formatExcelDate(log.timestamp),
+        log.user,
+        log.role,
+        log.action,
+        log.detail,
+      ]);
+      styleDataRow(row, i);
+      row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(2).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(4).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(5).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(5).font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0D9488" } };
+    });
+
+    sheet.autoFilter = {
+      from: { row: 4, column: 1 },
+      to: { row: 4 + data.auditLogs.length, column: 6 },
+    };
+  };
+
+  if (scope === "institutions") {
+    addInstitutionsSheet();
+  } else if (scope === "audits") {
+    addAuditsSheet();
+  } else {
+    const summarySheet = workbook.addWorksheet("Resumen Ejecutivo", {
+      views: [{ state: "frozen", ySplit: 4 }],
+    });
+    summarySheet.columns = [
+      { key: "metric", width: 42 },
+      { key: "value", width: 22 },
+    ];
+
+    styleSheetBanner(
+      summarySheet,
+      2,
+      "VERICHAIN — RESUMEN EJECUTIVO DE LA PLATAFORMA",
+      `Generado el ${data.generatedAt}`
+    );
+
+    const headerRow = summarySheet.getRow(4);
+    headerRow.values = ["Indicador / Métrica Global", "Valor"];
+    styleTableHeader(headerRow);
+
+    const rows = [
+      ["Total de Instituciones Registradas", data.totalInstitutions],
+      ["Instituciones Aprobadas", data.approvedInstitutions],
+      ["Instituciones Pendientes", data.pendingInstitutions],
+      ["Instituciones Suspendidas", data.suspendedInstitutions],
+      ["Total de Credenciales Emitidas", data.totalCredentials],
+      ["Total de Verificaciones Realizadas", data.totalVerifications],
+      ["Verificaciones Válidas", data.validVerifications],
+      ["Verificaciones Alteradas (Riesgo)", data.alteredVerifications],
+      ["Verificaciones Revocadas", data.revokedVerifications],
+      ["Verificaciones No Reconocidas", data.unrecognizedVerifications],
+    ];
+
+    rows.forEach((r, i) => {
+      const row = summarySheet.addRow(r);
+      styleDataRow(row, i);
+      row.getCell(2).alignment = { horizontal: "center", vertical: "middle" };
+      row.getCell(2).font = { name: "Calibri", size: 11, bold: true, color: { argb: "FF0D9488" } };
+    });
+
+    addInstitutionsSheet();
+    addAuditsSheet();
+  }
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Genera el archivo Excel (.xlsx) profesional para la Institución Emisora
+ */
+export async function generateInstitutionXlsxReport(
+  data: InstitutionReportData
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = data.institutionName;
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet("Credenciales Emitidas", {
+    views: [{ state: "frozen", ySplit: 4 }],
+  });
+
+  sheet.columns = [
+    { key: "idx", width: 6 },
+    { key: "recipientName", width: 30 },
+    { key: "recipientIdMasked", width: 16 },
+    { key: "recipientEmail", width: 30 },
+    { key: "programName", width: 36 },
+    { key: "credentialType", width: 16 },
+    { key: "issueDate", width: 16 },
+    { key: "status", width: 14 },
+    { key: "revokeReason", width: 26 },
+    { key: "id", width: 38 },
+    { key: "dataHash", width: 28 },
+    { key: "txHash", width: 28 },
+  ];
+
+  styleSheetBanner(
+    sheet,
+    12,
+    `${data.institutionName.toUpperCase()} — REPORTE DE CREDENCIALES EMITIDAS`,
+    `RUC: ${data.institutionRuc}  |  Generado el ${data.generatedAt}  |  Total: ${data.totalIssued} (${data.activeCount} activas, ${data.revokedCount} revocadas)  |  Verificaciones: ${data.totalVerifications}`
+  );
+
+  const headerRow = sheet.getRow(4);
+  headerRow.values = [
+    "N°",
+    "Titular",
+    "Documento (DNI)",
+    "Correo del Titular",
+    "Programa Académico",
+    "Tipo",
+    "Fecha Emisión",
+    "Estado",
+    "Motivo Revocación",
+    "ID de Credencial (UUID)",
+    "Hash SHA-256 (Datos)",
+    "Transacción Blockchain",
+  ];
+  styleTableHeader(headerRow);
+
+  data.credentials.forEach((c, i) => {
+    const row = sheet.addRow([
+      i + 1,
+      c.recipientName,
+      c.recipientIdMasked,
+      c.recipientEmail,
+      c.programName,
+      c.credentialType,
+      c.issueDate,
+      translateStatus(c.status),
+      c.revokeReason || "-",
+      c.id,
+      c.dataHash,
+      c.txHash || "Verificado en Red Local",
+    ]);
+    styleDataRow(row, i);
+    row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+    row.getCell(3).alignment = { horizontal: "center", vertical: "middle" };
+    row.getCell(6).alignment = { horizontal: "center", vertical: "middle" };
+    row.getCell(7).alignment = { horizontal: "center", vertical: "middle" };
+    applyStatusStyle(row.getCell(8), c.status);
+  });
+
+  // Fila resumen al final
+  const totalRow = sheet.addRow([
+    "",
+    "TOTAL EXPORTADO",
+    "",
+    `${data.credentials.length} credencial(es) en este reporte`,
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ]);
+  totalRow.height = 24;
+  totalRow.eachCell((cell) => {
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF0F172A" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+    cell.border = THIN_BORDER;
+    cell.alignment = { vertical: "middle", horizontal: "left" };
+  });
+
+  sheet.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: 4 + data.credentials.length, column: 12 },
+  };
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Genera el CSV para el Administrador (con BOM UTF-8 y separador punto y coma)
  */
 export function generateAdminCsvReport(data: AdminReportData, scope: "institutions" | "audits" | "general"): string {
+  const opts = { delimiter: ";" };
   if (scope === "institutions") {
-    return Papa.unparse(
+    return "\uFEFF" + Papa.unparse(
       data.institutions.map((i) => ({
         RUC: i.ruc,
         Nombre: i.name,
         Correo: i.email,
-        Estado: i.status,
+        Estado: translateStatus(i.status),
         Credenciales_Emitidas: i.credentialsCount,
-        Fecha_Registro: i.createdAt,
-      }))
+        Fecha_Registro: formatExcelDate(i.createdAt),
+      })),
+      opts
     );
   }
 
   if (scope === "audits") {
-    return Papa.unparse(
+    return "\uFEFF" + Papa.unparse(
       data.auditLogs.map((l) => ({
-        Fecha: l.timestamp,
+        Fecha: formatExcelDate(l.timestamp),
         Usuario: l.user,
         Rol: l.role,
         Accion: l.action,
         Detalle: l.detail,
-      }))
+      })),
+      opts
     );
   }
 
   // General resumen
-  return Papa.unparse([
+  return "\uFEFF" + Papa.unparse([
     { Metrica: "Total Instituciones", Valor: data.totalInstitutions },
     { Metrica: "Instituciones Aprobadas", Valor: data.approvedInstitutions },
     { Metrica: "Instituciones Pendientes", Valor: data.pendingInstitutions },
@@ -597,14 +1015,14 @@ export function generateAdminCsvReport(data: AdminReportData, scope: "institutio
     { Metrica: "Verificaciones Revocadas", Valor: data.revokedVerifications },
     { Metrica: "Verificaciones No Reconocidas", Valor: data.unrecognizedVerifications },
     { Metrica: "Fecha de Generación", Valor: data.generatedAt },
-  ]);
+  ], opts);
 }
 
 /**
- * Genera el CSV para la Institución
+ * Genera el CSV para la Institución (con BOM UTF-8 y separador punto y coma)
  */
 export function generateInstitutionCsvReport(data: InstitutionReportData): string {
-  return Papa.unparse(
+  return "\uFEFF" + Papa.unparse(
     data.credentials.map((c) => ({
       ID_Credencial: c.id,
       Titular: c.recipientName,
@@ -613,10 +1031,11 @@ export function generateInstitutionCsvReport(data: InstitutionReportData): strin
       Programa_Academico: c.programName,
       Tipo_Credencial: c.credentialType,
       Fecha_Emision: c.issueDate,
-      Estado: c.status,
+      Estado: translateStatus(c.status),
       Motivo_Revocacion: c.revokeReason || "",
       Hash_SHA256_Datos: c.dataHash,
       Hash_Transaccion_Blockchain: c.txHash || "Localhost-Verified",
-    }))
+    })),
+    { delimiter: ";" }
   );
 }

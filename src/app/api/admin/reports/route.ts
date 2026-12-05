@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import {
   generateAdminPdfReport,
-  generateAdminCsvReport,
+  generateAdminXlsxReport,
   AdminReportData,
 } from "@/lib/reports";
 
